@@ -29,14 +29,22 @@ export function inbox(env: WorkerEnv['Bindings']) {
 async function decodeText(request: Request): Promise<string> {
   const media = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
   const body = await request.text()
-  if (media === 'application/json' || media?.endsWith('+json')) {
-    try {
-      JSON.parse(body)
-      return body
-    } catch {
-      throw new HTTPException(400, { message: 'Invalid JSON' })
+if (media === 'application/json' || media?.endsWith('+json')) {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(body)
+  } catch {
+    throw new HTTPException(400, { message: 'Invalid JSON' })
+  }
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    const record = parsed as Record<string, unknown>
+    for (const field of ['message', 'text']) {
+      const value = record[field]
+      if (typeof value === 'string' && value) return value
     }
   }
+  return body
+}
   if (media === 'application/x-www-form-urlencoded') {
     return JSON.stringify([...new URLSearchParams(body)])
   }
